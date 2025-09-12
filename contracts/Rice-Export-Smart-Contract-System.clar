@@ -231,6 +231,7 @@
     (asserts! (is-eq (get verified shipment-data) true) ERR-SHIPMENT-NOT-VERIFIED)
     (asserts! (is-eq (get funds-released contract-data) false) ERR-INVALID-STATUS)
     (asserts! (is-eq (get deposited escrow-data) true) ERR-INVALID-STATUS)
+    (asserts! (or (is-none (map-get? disputes { contract-id: contract-id })) (is-eq (get resolved (unwrap! (map-get? disputes { contract-id: contract-id }) ERR-NOT-FOUND)) true)) ERR-INVALID-STATUS)
     
     (try! (as-contract (stx-transfer? (get amount escrow-data) tx-sender (get exporter contract-data))))
     
@@ -266,4 +267,73 @@
 
 (define-read-only (get-next-contract-id)
   (var-get next-contract-id)
+)
+
+(define-constant ERR-DISPUTE-NOT-FOUND (err u109))
+
+(define-map disputes
+  { contract-id: uint }
+  {
+    raiser: principal,
+    reason: (string-ascii 100),
+    arbitrator: principal,
+    resolved: bool,
+    resolution: (string-ascii 20),
+    raised-at: uint
+  }
+)
+
+(define-public (raise-dispute
+  (contract-id uint)
+  (reason (string-ascii 100))
+  (arbitrator principal))
+  (let (
+    (contract-data (unwrap! (map-get? export-contracts { contract-id: contract-id }) ERR-NOT-FOUND))
+  )
+    (asserts! (or (is-eq tx-sender (get exporter contract-data)) (is-eq tx-sender (get importer contract-data))) ERR-NOT-AUTHORIZED)
+    (asserts! (is-none (map-get? disputes { contract-id: contract-id })) ERR-ALREADY-EXISTS)
+    (asserts! (> (len reason) u0) ERR-INVALID-AMOUNT)
+    (map-set disputes
+      { contract-id: contract-id }
+      {
+        raiser: tx-sender,
+        reason: reason,
+        arbitrator: arbitrator,
+        resolved: false,
+        resolution: "",
+        raised-at: stacks-block-height
+      }
+    )
+    (map-set export-contracts
+      { contract-id: contract-id }
+      (merge contract-data { status: "disputed" })
+    )
+    (ok true)
+  )
+)
+
+(define-public (resolve-dispute
+  (contract-id uint)
+  (resolution (string-ascii 20)))
+  (let (
+    (dispute-data (unwrap! (map-get? disputes { contract-id: contract-id }) ERR-DISPUTE-NOT-FOUND))
+    (contract-data (unwrap! (map-get? export-contracts { contract-id: contract-id }) ERR-NOT-FOUND))
+  )
+    (asserts! (is-eq tx-sender (get arbitrator dispute-data)) ERR-NOT-AUTHORIZED)
+    (asserts! (is-eq (get resolved dispute-data) false) ERR-INVALID-STATUS)
+    (asserts! (> (len resolution) u0) ERR-INVALID-AMOUNT)
+    (map-set disputes
+      { contract-id: contract-id }
+      (merge dispute-data { resolved: true, resolution: resolution })
+    )
+    (map-set export-contracts
+      { contract-id: contract-id }
+      (merge contract-data { status: "dispute-resolved" })
+    )
+    (ok true)
+  )
+)
+
+(define-read-only (get-dispute-details (contract-id uint))
+  (map-get? disputes { contract-id: contract-id })
 )
