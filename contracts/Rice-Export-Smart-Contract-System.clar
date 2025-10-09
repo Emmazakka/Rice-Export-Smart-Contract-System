@@ -270,6 +270,7 @@
 )
 
 (define-constant ERR-DISPUTE-NOT-FOUND (err u109))
+(define-constant ERR-CONTRACT-NOT-CANCELLABLE (err u110))
 
 (define-map disputes
   { contract-id: uint }
@@ -336,4 +337,28 @@
 
 (define-read-only (get-dispute-details (contract-id uint))
   (map-get? disputes { contract-id: contract-id })
+)
+
+(define-public (cancel-contract (contract-id uint))
+  (let (
+    (contract-data (unwrap! (map-get? export-contracts { contract-id: contract-id }) ERR-NOT-FOUND))
+    (escrow-data (unwrap! (map-get? escrow-funds { contract-id: contract-id }) ERR-NOT-FOUND))
+  )
+    (asserts! (or (is-eq tx-sender (get exporter contract-data)) (is-eq tx-sender (get importer contract-data))) ERR-NOT-AUTHORIZED)
+    (asserts! (not (is-eq (get funds-released contract-data) true)) ERR-CONTRACT-NOT-CANCELLABLE)
+    (asserts! (not (is-eq (get status contract-data) "dispute-resolved")) ERR-CONTRACT-NOT-CANCELLABLE)
+    (if (is-eq (get deposited escrow-data) true)
+      (try! (as-contract (stx-transfer? (get amount escrow-data) tx-sender (get importer contract-data))))
+      true
+    )
+    (map-set export-contracts
+      { contract-id: contract-id }
+      (merge contract-data { status: "cancelled" })
+    )
+    (map-set escrow-funds
+      { contract-id: contract-id }
+      { amount: u0, deposited: false }
+    )
+    (ok true)
+  )
 )

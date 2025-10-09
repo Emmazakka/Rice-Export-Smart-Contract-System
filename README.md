@@ -22,6 +22,7 @@ This smart contract system automates export agreements with:
 - **Customs Integration**: Blockchain-based customs clearance tracking
 - **Shipment Verification**: Automated verification of delivery
 - **Automated Payments**: Funds released when all conditions are met
+- **Contract Cancellation**: Parties can cancel contracts before fund release with automatic refunds
 
 ## 📦 Installation
 
@@ -75,6 +76,10 @@ npm install
 ### 7. Release Funds
 ```clarity
 (contract-call? .Rice-Export-Smart-Contract-System release-funds u1)
+### 8. Cancel Contract (Exporter or Importer)
+```clarity
+(contract-call? .Rice-Export-Smart-Contract-System cancel-contract u1)
+```
 ```
 
 ## 📊 Contract States
@@ -83,6 +88,7 @@ npm install
 |-------|-------------|--------------|
 | `created` | 📝 Contract created | Importer deposits funds |
 | `funded` | 💰 Funds in escrow | Submit customs clearance |
+| `cancelled` | ❌ Contract cancelled | No further actions |
 | `customs-cleared` | ✅ Customs approved | Submit shipment details |
 | `shipped` | 🚢 Goods shipped | Verify receipt |
 | `delivered` | 📦 Goods received | Release funds |
