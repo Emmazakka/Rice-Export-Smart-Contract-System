@@ -134,3 +134,29 @@ For questions or issues, please open a GitHub issue or contact the development t
 ---
 
 Made with ❤️ for the global rice trade industry
+
+## ⭐ Contract Rating System
+
+- **Post-Completion Ratings**: Both exporters and importers can rate completed contracts on a 1-5 scale
+- **Detailed Reviews**: Include written feedback up to 200 characters for comprehensive evaluation
+- **Average Rating Calculation**: Automatic computation of average ratings from both parties
+- **Reputation Building**: Helps establish trust and reputation in the rice export ecosystem
+
+### Rate a Contract
+```clarity
+(contract-call? .Rice-Export-Smart-Contract-System rate-contract
+  u1                                              ;; contract ID
+  u5                                              ;; rating (1-5)
+  "Excellent service and quality!")              ;; review text
+```
+
+### View Ratings
+```clarity
+;; Get specific rating
+(get-contract-rating u1 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7)
+
+;; Get average rating
+(get-average-rating u1)
+```
+
+---

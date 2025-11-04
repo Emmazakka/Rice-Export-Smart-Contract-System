@@ -362,3 +362,50 @@
     (ok true)
   )
 )
+
+(define-constant ERR-INVALID-RATING (err u111))
+
+(define-map contract-ratings
+  { contract-id: uint, rater: principal }
+  { rating: uint, review: (string-ascii 200), rated-at: uint }
+)
+
+(define-public (rate-contract
+  (contract-id uint)
+  (rating uint)
+  (review (string-ascii 200)))
+  (let (
+    (contract-data (unwrap! (map-get? export-contracts { contract-id: contract-id }) ERR-NOT-FOUND))
+  )
+    (asserts! (or (is-eq tx-sender (get exporter contract-data)) (is-eq tx-sender (get importer contract-data))) ERR-NOT-AUTHORIZED)
+    (asserts! (is-eq (get status contract-data) "completed") ERR-INVALID-STATUS)
+    (asserts! (and (>= rating u1) (<= rating u5)) ERR-INVALID-RATING)
+    (asserts! (is-none (map-get? contract-ratings { contract-id: contract-id, rater: tx-sender })) ERR-ALREADY-EXISTS)
+    (map-set contract-ratings
+      { contract-id: contract-id, rater: tx-sender }
+      { rating: rating, review: review, rated-at: stacks-block-height }
+    )
+    (ok true)
+  )
+)
+
+(define-read-only (get-contract-rating (contract-id uint) (rater principal))
+  (map-get? contract-ratings { contract-id: contract-id, rater: rater })
+)
+
+(define-read-only (get-average-rating (contract-id uint))
+  (match (map-get? export-contracts { contract-id: contract-id })
+    contract-data
+    (let (
+      (exporter-rating (default-to u0 (get rating (map-get? contract-ratings { contract-id: contract-id, rater: (get exporter contract-data) }))))
+      (importer-rating (default-to u0 (get rating (map-get? contract-ratings { contract-id: contract-id, rater: (get importer contract-data) }))))
+      (total-ratings (+ (if (> exporter-rating u0) u1 u0) (if (> importer-rating u0) u1 u0)))
+    )
+      (if (> total-ratings u0)
+        (some (/ (+ exporter-rating importer-rating) total-ratings))
+        none
+      )
+    )
+    none
+  )
+)
