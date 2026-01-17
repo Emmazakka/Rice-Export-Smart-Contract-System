@@ -24,7 +24,8 @@
     created-at: uint,
     customs-cleared: bool,
     shipment-verified: bool,
-    funds-released: bool
+    funds-released: bool,
+    penalty-rate: uint
   }
 )
 
@@ -79,7 +80,8 @@
         created-at: stacks-block-height,
         customs-cleared: false,
         shipment-verified: false,
-        funds-released: false
+        funds-released: false,
+        penalty-rate: PENALTY-RATE
       }
     )
     
@@ -226,6 +228,7 @@
     (contract-data (unwrap! (map-get? export-contracts { contract-id: contract-id }) ERR-NOT-FOUND))
     (escrow-data (unwrap! (map-get? escrow-funds { contract-id: contract-id }) ERR-NOT-FOUND))
     (shipment-data (unwrap! (map-get? shipment-records { contract-id: contract-id }) ERR-NOT-FOUND))
+    (penalty (let ((raw-penalty (if (> stacks-block-height (get estimated-arrival shipment-data)) (/ (* (get total-amount contract-data) PENALTY-RATE) u100) u0))) (if (> raw-penalty (get amount escrow-data)) (get amount escrow-data) raw-penalty)))
   )
     (asserts! (is-eq (get customs-cleared contract-data) true) ERR-CUSTOMS-NOT-CLEARED)
     (asserts! (is-eq (get verified shipment-data) true) ERR-SHIPMENT-NOT-VERIFIED)
@@ -233,7 +236,8 @@
     (asserts! (is-eq (get deposited escrow-data) true) ERR-INVALID-STATUS)
     (asserts! (or (is-none (map-get? disputes { contract-id: contract-id })) (is-eq (get resolved (unwrap! (map-get? disputes { contract-id: contract-id }) ERR-NOT-FOUND)) true)) ERR-INVALID-STATUS)
     
-    (try! (as-contract (stx-transfer? (get amount escrow-data) tx-sender (get exporter contract-data))))
+    (try! (as-contract (stx-transfer? (- (get amount escrow-data) penalty) tx-sender (get exporter contract-data))))
+    (if (> penalty u0) (try! (as-contract (stx-transfer? penalty tx-sender (get importer contract-data)))) true)
     
     (map-set export-contracts
       { contract-id: contract-id }
@@ -364,6 +368,8 @@
 )
 
 (define-constant ERR-INVALID-RATING (err u111))
+(define-constant ERR-LATE-DELIVERY (err u112))
+(define-constant PENALTY-RATE u5)
 
 (define-map contract-ratings
   { contract-id: uint, rater: principal }

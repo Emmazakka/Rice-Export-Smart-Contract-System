@@ -23,6 +23,7 @@ This smart contract system automates export agreements with:
 - **Shipment Verification**: Automated verification of delivery
 - **Automated Payments**: Funds released when all conditions are met
 - **Contract Cancellation**: Parties can cancel contracts before fund release with automatic refunds
+- **Late Delivery Penalties**: Automatic deductions for delayed shipments
 
 ## 📦 Installation
 
@@ -158,5 +159,19 @@ Made with ❤️ for the global rice trade industry
 ;; Get average rating
 (get-average-rating u1)
 ```
+
+---
+
+## ⚡ Late Delivery Penalty System
+
+- **Automatic Penalty Calculation**: Deducts 5% of contract value for late deliveries beyond estimated arrival date
+
+- **Importer Protection**: Ensures timely performance and compensates for delays
+
+- **Transparent Enforcement**: Blockchain-verified penalties applied during fund release
+
+### Penalty Application
+
+Penalties are automatically calculated and applied when funds are released if the current block height exceeds the estimated arrival date.
 
 ---
